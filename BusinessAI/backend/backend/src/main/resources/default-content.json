@@ -1,0 +1,247 @@
+{
+  "branding": {
+    "siteName": "BusinessAI",
+    "accentWord": "AI",
+    "tagline": "AI-powered business research and opportunity matching."
+  },
+
+  "hero": {
+    "badge": "AI-Powered Business Opportunity Finder",
+    "headingLine1": "Turn Business Ideas",
+    "headingLine2": "Into",
+    "highlight": "Profitable Decisions.",
+    "description": "Discover, evaluate and choose the best business opportunities with AI insights, market data and real-time analysis.",
+    "primaryCta": { "label": "Analyze Your Opportunity", "to": "/business-finder" },
+    "secondaryCta": { "label": "Explore Opportunities" },
+    "stats": [
+      { "value": "50K+", "label": "Ideas Analyzed" },
+      { "value": "\u20B920Cr+", "label": "Revenue Mapped" },
+      { "value": "18,000+", "label": "Opportunities Found" },
+      { "value": "96%", "label": "Accuracy Rate" }
+    ],
+    "dashboard": {
+      "score": 86,
+      "scoreLabel": "Excellent",
+      "trendLabel": "+18.4% YoY",
+      "sectors": [
+        { "label": "Technology", "value": 34 },
+        { "label": "Health", "value": 22 },
+        { "label": "Finance", "value": 18 },
+        { "label": "Education", "value": 16 },
+        { "label": "Others", "value": 10 }
+      ],
+      "metrics": [
+        { "label": "Payback", "value": "8 mo" },
+        { "label": "Competition", "value": "Low" },
+        { "label": "ROI Range", "value": "30\u201345%" }
+      ]
+    }
+  },
+
+  "howItWorks": {
+    "eyebrow": "How It Works",
+    "title": "Five steps to an intelligent business decision",
+    "steps": [
+      { "title": "Tell AI About Your Idea", "desc": "Share your interests, skills, budget and goals." },
+      { "title": "AI Market Analysis", "desc": "Our AI analyses market trends, competition and demand." },
+      { "title": "Find Opportunities", "desc": "Discover the best matching business opportunities." },
+      { "title": "Evaluate & Compare", "desc": "Compare potential, risk, investment and returns." },
+      { "title": "Get AI Report", "desc": "Receive a detailed report to start with confidence." }
+    ]
+  },
+
+  "opportunityFinder": {
+    "title": "Find opportunities that fit",
+    "highlight": "your reality.",
+    "subtitle": "Enter your details and let our AI find the best opportunities for you.",
+    "ctaLabel": "Find Opportunities",
+    "trustedText": "Trusted by entrepreneurs and businesses worldwide",
+    "trustedCount": "+12K",
+    "listTitle": "Top Opportunities For You",
+    "opportunities": [
+      {
+        "name": "Cloud Kitchen",
+        "tag": "High Potential",
+        "invest": "\u20B98L \u2013 \u20B915L",
+        "img": "https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=500&h=350&fit=crop&q=80"
+      },
+      {
+        "name": "Online Tutoring",
+        "tag": "High Potential",
+        "invest": "\u20B95L \u2013 \u20B915L",
+        "img": "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=500&h=350&fit=crop&q=80"
+      },
+      {
+        "name": "Eco-Friendly Store",
+        "tag": "High Potential",
+        "invest": "\u20B95L \u2013 \u20B912L",
+        "img": "https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&h=350&fit=crop&q=80"
+      }
+    ],
+    "metrics": [
+      { "label": "AI Match", "value": "96%", "accent": false },
+      { "label": "Market Demand", "value": "High", "accent": true },
+      { "label": "Investment Range", "value": "\u20B98L \u2013 \u20B915L", "accent": false },
+      { "label": "Profit Potential", "value": "30% \u2013 45%", "accent": true }
+    ]
+  },
+
+  "audiences": {
+    "title": "Perfect for Every Aspiring Entrepreneur",
+    "items": [
+      {
+        "title": "First-Time Founders",
+        "desc": "Validate ideas and start the right way.",
+        "img": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=600&h=400&fit=crop&q=80"
+      },
+      {
+        "title": "Small Business Owners",
+        "desc": "Find new opportunities to grow your business.",
+        "img": "https://images.unsplash.com/photo-1556740738-b6a63e27c4df?w=600&h=400&fit=crop&q=80"
+      },
+      {
+        "title": "Investors",
+        "desc": "Discover high-potential business ideas.",
+        "img": "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=600&h=400&fit=crop&q=80"
+      },
+      {
+        "title": "Students & Learners",
+        "desc": "Learn business analysis with AI guidance.",
+        "img": "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=600&h=400&fit=crop&q=80"
+      }
+    ]
+  },
+
+  "testimonials": {
+    "eyebrow": "What Users Say",
+    "title": "Trusted by Thousands of Entrepreneurs",
+    "reviews": [
+      {
+        "name": "Rohit Sharma",
+        "role": "Entrepreneur",
+        "text": "BusinessAI helped me find a cloud kitchen opportunity. Today I am earning 1.5L/month.",
+        "initials": "RS"
+      },
+      {
+        "name": "Priya Mehta",
+        "role": "Small Business Owner",
+        "text": "The AI report is incredibly detailed and easy to understand. Highly recommended.",
+        "initials": "PM"
+      },
+      {
+        "name": "Aman Verma",
+        "role": "Investor",
+        "text": "I use BusinessAI to evaluate ideas before investing. It saves so much time.",
+        "initials": "AV"
+      },
+      {
+        "name": "Sneha Patil",
+        "role": "Student",
+        "text": "Perfect for learning how market analysis actually works before starting out.",
+        "initials": "SP"
+      }
+    ]
+  },
+
+  "pricing": {
+    "eyebrow": "Membership Plans",
+    "title": "Start validating before you start spending",
+    "subtitle": "Explore the tools you need to make smarter business decisions.",
+    "plans": [
+      {
+        "name": "Free",
+        "price": "\u20B90",
+        "period": "forever",
+        "desc": "Explore business opportunities and basic analysis.",
+        "features": [
+          "Opportunity search & matching",
+          "Feasibility rating (0\u2013100)",
+          "Core market demand & risk signals",
+          "Basic business recommendations"
+        ],
+        "cta": "Explore Free",
+        "to": "/business-finder",
+        "highlight": false
+      },
+      {
+        "name": "Pro",
+        "price": "\u20B9499",
+        "period": "/month",
+        "desc": "Full AI reports, comparisons and mentor access.",
+        "features": [
+          "Everything in Free",
+          "Unlimited AI feasibility reports",
+          "Extended financial projections",
+          "Multi-opportunity comparison tool",
+          "RAG AI Business Mentor chat",
+          "PDF report export"
+        ],
+        "cta": "Get Pro",
+        "to": "/register",
+        "highlight": true
+      },
+      {
+        "name": "Business",
+        "price": "\u20B91,999",
+        "period": "/month",
+        "desc": "Multi-seat access for teams, consultants and incubators.",
+        "features": [
+          "Everything in Pro",
+          "Up to 10 team seats",
+          "White-labelled reports",
+          "API access for integrations",
+          "Priority data refresh",
+          "Dedicated account manager"
+        ],
+        "cta": "Contact Sales",
+        "to": "/register",
+        "highlight": false
+      }
+    ]
+  },
+
+  "faq": {
+    "eyebrow": "FAQ",
+    "title": "Questions before you start?",
+    "subtitle": "Clear answers to questions about recommendation logic, estimates, and data accuracy.",
+    "items": [
+      { "q": "Can I search for any business?", "a": "Yes. Enter any business idea or category. BusinessAI evaluates it using your budget, location, experience and interest, then surfaces matching opportunities." },
+      { "q": "Does BusinessAI only recommend businesses from a fixed list?", "a": "No. The AI evaluates your input dynamically and generates ranked opportunities tailored to your specific situation." },
+      { "q": "Can I compare multiple business ideas?", "a": "Yes. You can compare opportunities side-by-side on investment requirements, market demand, competition density, risk, estimated profit, and payback period." },
+      { "q": "How does BusinessAI personalize recommendations?", "a": "It uses your budget, location, experience level, business interest, local market demand, and competitor density as personalization signals." },
+      { "q": "What information do I need to provide?", "a": "At minimum: your city, approximate budget, and business idea or area of interest. Additional inputs such as experience improve accuracy." },
+      { "q": "Can I analyze my own business idea?", "a": "Yes. Enter any business idea and BusinessAI will evaluate its feasibility, demand, competition, investment requirements, returns, and risks." },
+      { "q": "How accurate are the financial estimates?", "a": "Financial figures are estimates to aid initial decision-making. Always validate assumptions with current local costs and professional advice before investing." },
+      { "q": "Does BusinessAI guarantee profit?", "a": "No. No tool can guarantee profit. BusinessAI provides estimates, comparisons, and risk signals to help you make a more informed decision." }
+    ]
+  },
+
+  "finalCta": {
+    "eyebrow": "Ready to find your opportunity?",
+    "heading": "Find the business that fits your reality.",
+    "subtitle": "Tell us your budget, location and business idea.",
+    "ctaLabel": "Find My Business Opportunity",
+    "ctaTo": "/business-finder"
+  },
+
+  "footer": {
+    "description": "AI-powered business research and opportunity matching. Validate your idea with market data before you invest.",
+    "copyright": "\u00A9 2026 BusinessAI. All rights reserved.",
+    "disclaimer": "Planning estimates only. Validate assumptions before investing.",
+    "newsletterTitle": "Stay Updated",
+    "newsletterText": "New opportunities and market insights, monthly."
+  },
+
+  "navigation": {
+    "links": [
+      { "label": "Home", "to": "/" },
+      { "label": "How It Works", "scrollTo": "how-it-works" },
+      { "label": "Opportunities", "scrollTo": "search" },
+      { "label": "Features", "scrollTo": "features" },
+      { "label": "Pricing", "scrollTo": "pricing" },
+      { "label": "Contact", "to": "/register" }
+    ],
+    "loginLabel": "Login",
+    "ctaLabel": "Get Started"
+  }
+}

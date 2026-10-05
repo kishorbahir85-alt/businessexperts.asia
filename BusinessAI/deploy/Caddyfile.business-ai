@@ -1,0 +1,69 @@
+# ═══════════════════════════════════════════════════════════════
+# Caddy Site Blocks for BusinessAI (ai.businessexperts.asia)
+# Merge these blocks into the shared Caddyfile on the VPS (giftme-caddy-1)
+# ═══════════════════════════════════════════════════════════════
+
+# 1. Public Frontend Application (BusinessAI Main App)
+ai.businessexperts.asia {
+    encode gzip zstd
+
+    # Route API requests to Spring Boot backend
+    handle /api/* {
+        reverse_proxy businessai_backend:8080 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    # Public Frontend SPA
+    handle {
+        reverse_proxy businessai_frontend:80 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+}
+
+# 2. Admin & Super Admin Panel
+admin.ai.businessexperts.asia {
+    encode gzip zstd
+
+    # Route API requests to Spring Boot backend
+    handle /api/* {
+        reverse_proxy businessai_backend:8080 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    # Admin Panel SPA
+    handle {
+        reverse_proxy businessai_admin_panel:80 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+}
+
+# 3. Direct Public Backend API
+api.ai.businessexperts.asia {
+    encode gzip zstd
+
+    # Main Spring Boot API & Healthcheck
+    handle {
+        reverse_proxy businessai_backend:8080 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+}
