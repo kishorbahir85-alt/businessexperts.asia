@@ -17,6 +17,15 @@ build/
 **/.env.*
 !**/.env.example
 
+# Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.venv/
+**/.venv/
+venv/
+**/venv/
+
 # Cache & Temp
 .vite/
 **/.vite/
