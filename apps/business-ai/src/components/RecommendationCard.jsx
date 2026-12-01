@@ -54,9 +54,9 @@ function RecommendationCard({ result }) {
         />
       </div>
 
-      <div className="recommendation-box">
-        <div className="recommendation-label">RECOMMENDATION</div>
-        <p>{result.recommendation}</p>
+      <div className="p-4 rounded-xl bg-[#f0fdf4] dark:bg-emerald-950/25 border border-[#bbf7d0] dark:border-emerald-800/60 border-l-4 border-l-[#047857] space-y-1.5">
+        <div className="text-[10px] font-black uppercase tracking-wider text-[#065f46] dark:text-emerald-400">EXECUTIVE RECOMMENDATION</div>
+        <p className="text-sm font-semibold text-[#061c16] dark:text-slate-100 leading-relaxed whitespace-pre-line m-0">{result.recommendation}</p>
       </div>
 
       <div className="recommendation-actions">

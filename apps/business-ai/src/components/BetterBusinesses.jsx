@@ -60,7 +60,7 @@ function AlternativeCard({ alt, index, isLight, currencySymbol = "₹", locale =
   const withinBudget = (alt.budget_fit || '').toLowerCase().includes('within');
   const roi = alt.estimated_roi || '0%';
   const profit = alt.estimated_monthly_profit || 0;
-  const profitMarginPct = alt.profit_percentage || (alt.profit_margin ? parseInt(alt.profit_margin) : null) || (alt.estimated_monthly_revenue && profit ? Math.round((Number(profit) / Number(alt.estimated_monthly_revenue)) * 100) : 35);
+  const profitMarginPct = alt.profit_percentage ?? (alt.profit_margin ? parseInt(alt.profit_margin) : null) ?? (alt.estimated_monthly_revenue && profit ? Math.round((Number(profit) / Number(alt.estimated_monthly_revenue)) * 100) : "N/A");
 
   const cardBg = isLight ? '#ffffff' : 'rgba(10,15,30,0.7)';
   const cardBorder = expanded

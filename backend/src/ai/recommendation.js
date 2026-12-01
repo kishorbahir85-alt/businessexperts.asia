@@ -1,171 +1,227 @@
 import { getBusinessByName, getBusinessesByNames } from "./database.js";
 import { parseLocationAndCurrency, formatCurrency } from "./geoCurrency.js";
+import { calculateFinance } from "./financeCalculator.js";
+import { classifyBusinessDeterministic } from "./businessClassifier.js";
 
 function titleCase(str) {
   return (str || "").replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substring(1).toLowerCase());
 }
 
-export function getRecommendation(business, location = "", scoreData = {}, financeData = {}) {
+const ARCHETYPE_ALTERNATIVES = {
+  food_beverage: ["Cloud Kitchen", "Tea Stall", "Juice Shop", "Bakery"],
+  retail: ["Online D2C Store", "Mobile Accessories Kiosk", "Stationery Shop", "Grocery Store"],
+  service_business: ["Mobile Pet Grooming", "Home Cleaning Service", "Salon", "Laundry Service"],
+  subscription: ["Personal Training Studio", "Yoga Studio", "Coworking Space", "CrossFit Box"],
+  agency: ["SEO & Content Studio", "Performance Marketing Consultancy", "No-Code Automation Agency"],
+  saas: ["Niche B2B Micro-SaaS", "Workflow Automation Tool", "Vertical CRM Plugin"],
+  manufacturing: ["Contract Packaging Unit", "Custom Fabrication Workshop", "Private-Label Food Processing"],
+  agriculture: ["Hydroponic Microgreens", "Mushroom Cultivation", "Organic Nursery"],
+  asset_heavy_infrastructure: ["2-Wheeler EV Charging Hub", "Commercial Fleet Leasing", "Smart Parking Lot"],
+  franchise: ["Low-Capex Kiosk Franchise", "Cloud-Kitchen Brand Franchise", "Courier Drop-Point Franchise"],
+  custom: []
+};
+
+export function getRecommendation(
+  business,
+  location = "",
+  scoreData = {},
+  financeData = {},
+  classification = null,
+  marketIntel = null,
+  riskAssessment = null
+) {
   const bizName = titleCase(business || "Venture");
-  const locName = titleCase(location || "Target City");
+  const locName = marketIntel?.location_resolution?.resolved_name || titleCase(location || "Target City");
   const geo = parseLocationAndCurrency(location);
+  const userBudget = Number(financeData.budget || 0);
+  const reqInv = Number(financeData.required_investment || 0);
+  const opProfit = Number(financeData.operating_profit ?? financeData.monthly_net_profit ?? 0);
+  const fundingGap = Number(financeData.funding_gap ?? financeData.capital_gap ?? 0);
+  const feasibility = scoreData.feasibility_status || "Viable with caution";
 
+  // 1. Decision status aligned with Phase 6 feasibility & profitability (never recommends loss-making businesses just for having budget)
+  let decision_status = "Recommended with caution";
+  if (feasibility === "Viable") {
+    decision_status = "Highly Recommended";
+  } else if (feasibility === "Viable with caution" && opProfit > 0 && fundingGap === 0 && (scoreData.score ?? 0) >= 65) {
+    decision_status = "Recommended";
+  } else if (feasibility === "Not currently viable" || feasibility === "Insufficient data to assess" || opProfit <= 0) {
+    decision_status = "Not recommended yet";
+  }
+
+  // 2. Explainable Decision Reasoning
+  const reasons_for = [];
+  const reasons_against = [];
+  const financial_constraints = [];
+  const market_constraints = [];
+  const conditions_to_change_decision = [];
+
+  if (opProfit > 0) {
+    reasons_for.push(`Positive projected operating profit (${formatCurrency(opProfit, geo.currencySymbol, geo.locale)}/mo at ${financeData.profit_percentage}% margin).`);
+  } else {
+    reasons_against.push(`Operating profit is ${formatCurrency(opProfit, geo.currencySymbol, geo.locale)}/mo — unit economics do not break even under current assumptions.`);
+    financial_constraints.push("Revenue does not cover fixed + variable operating costs.");
+    conditions_to_change_decision.push("Increase unit pricing/volume or cut fixed rent/staffing costs until operating profit turns positive.");
+  }
+
+  if (fundingGap === 0 && reqInv > 0) {
+    reasons_for.push(`Entered budget (${formatCurrency(userBudget, geo.currencySymbol, geo.locale)}) covers estimated startup capital (${formatCurrency(reqInv, geo.currencySymbol, geo.locale)}).`);
+  } else if (fundingGap > 0) {
+    reasons_against.push(`Capital shortfall of ${formatCurrency(fundingGap, geo.currencySymbol, geo.locale)} against estimated ${formatCurrency(reqInv, geo.currencySymbol, geo.locale)} required.`);
+    financial_constraints.push(`Funding gap: ${formatCurrency(fundingGap, geo.currencySymbol, geo.locale)}.`);
+    conditions_to_change_decision.push(`Secure additional ${formatCurrency(fundingGap, geo.currencySymbol, geo.locale)} or launch a lower-capex micro format.`);
+  }
+
+  const compIntensity = marketIntel?.competition_indicators?.intensity || "Insufficient Data";
+  if (compIntensity === "Low" || compIntensity === "Moderate") {
+    reasons_for.push(`Observed ${compIntensity.toLowerCase()} competition (${marketIntel?.competitors?.direct_count ?? 0} direct competitors) in ${locName}.`);
+  } else if (compIntensity === "High") {
+    reasons_against.push(`High local competition (${marketIntel?.competitors?.direct_count ?? 0} direct competitors) in ${locName}.`);
+    market_constraints.push("Dense local competition requires clear differentiation or micro-location repositioning.");
+    conditions_to_change_decision.push("Identify a less saturated micro-location or niche differentiation angle.");
+  } else {
+    market_constraints.push("Live local competitor and footfall data unavailable; market demand relies on proxy/estimated assumptions.");
+    conditions_to_change_decision.push("Validate local competitor count and customer demand on-ground before committing capital.");
+  }
+
+  if (classification?.is_ambiguous) {
+    market_constraints.push("Business concept is broad/ambiguous; specific operating format needs clarification.");
+  }
+
+  const critical_risks = (riskAssessment?.risks || [])
+    .filter((r) => r.severity === "High")
+    .map((r) => `${r.risk_name}: ${r.reason}`);
+
+  // 3. Constraint-driven Action Plan
+  const actionPlan = [];
+  if (opProfit <= 0 || fundingGap > 0) {
+    actionPlan.push({
+      step: 1,
+      title: "Restructure Unit Economics & Pilot Format",
+      description: fundingGap > 0
+        ? `Your budget (${formatCurrency(userBudget, geo.currencySymbol, geo.locale)}) is below the standard ${formatCurrency(reqInv, geo.currencySymbol, geo.locale)} setup. Validate a lean/micro pilot before committing fixed lease deposits.`
+        : "Validate higher-margin product/service pricing or lower fixed rent before signing any lease."
+    });
+  } else {
+    actionPlan.push({
+      step: 1,
+      title: "On-Ground Location & Licensing Verification",
+      description: `Verify local demand, lease terms, and required municipal/industry permits for ${bizName} in ${locName}.`
+    });
+  }
+
+  actionPlan.push({
+    step: 2,
+    title: "Supplier Quotes & Fixed-Cost Lock",
+    description: `Obtain 3 vendor quotes for ${classification?.primary_cost_drivers?.[0] || "core equipment & inventory"} and keep fixed rent within sustainable operating margins.`
+  });
+
+  actionPlan.push({
+    step: 3,
+    title: "Controlled Launch & Early Retention Tracking",
+    description: `Launch with a 60-day cash reserve, track actual daily volume against break-even (${financeData.break_even_revenue ? formatCurrency(financeData.break_even_revenue, geo.currencySymbol, geo.locale) + "/mo" : "target"}), and collect customer feedback.`
+  });
+
+  // 4. Budget-Respecting, Context-Relevant Alternatives (using Phase 3 financeCalculator, labeled Estimated)
   const businessInfo = getBusinessByName(business);
-  let relatedNames = [];
-  if (businessInfo && businessInfo.related_businesses) {
-    relatedNames = businessInfo.related_businesses
-      .split(",")
-      .map((r) => r.trim())
-      .filter(Boolean);
+  let candidateNames = [];
+  if (businessInfo && businessInfo.related_businesses && businessInfo.category !== "Commercial Business") {
+    candidateNames = businessInfo.related_businesses.split(",").map((r) => r.trim()).filter(Boolean);
+  }
+  if (candidateNames.length === 0) {
+    candidateNames = ARCHETYPE_ALTERNATIVES[classification?.archetype] || [];
+  }
+  if (candidateNames.length === 0 && classification?.competitor_search_terms?.length > 0) {
+    candidateNames = classification.competitor_search_terms
+      .filter((t) => t.toLowerCase() !== (business || "").toLowerCase())
+      .map((t) => titleCase(t));
   }
 
-  if (relatedNames.length === 0) {
-    relatedNames = ["Specialty Retail Store", "B2B Professional Services", "Franchise Outlet", "Digital Consultancy"];
-  }
+  const uniqueCandidates = [...new Set(candidateNames)]
+    .filter((n) => n.toLowerCase() !== (business || "").toLowerCase())
+    .slice(0, 4);
 
-  const relatedData = getBusinessesByNames(relatedNames);
   const betterBusinesses = [];
+  for (const candName of uniqueCandidates) {
+    const candCls = classifyBusinessDeterministic(candName, location, userBudget);
+    const candFin = calculateFinance({
+      business: candName,
+      location,
+      budget: userBudget,
+      classification: candCls,
+      demand: "High",
+      competition: "Medium"
+    });
 
-  for (const item of relatedData) {
-    const d = item.demand || "High";
-    const c = item.competition || "Medium";
-    const r = item.risk || "Low";
+    const withinBudget = userBudget > 0 && userBudget >= candFin.required_investment;
+    // Prefer alternatives that fit budget or have better operating margin
+    const candItem = getBusinessesByNames([candName])[0];
+    let altScore = 60;
+    if (withinBudget) altScore += 18;
+    if (candFin.operating_profit > 0) altScore += 12;
+    if (candFin.profit_percentage > (financeData.profit_percentage ?? 0)) altScore += 6;
 
-    let score = 50;
-    if (d === "High" || d === "Very High") score += 25;
-    else if (d === "Medium") score += 15;
-
-    if (c === "Low") score += 15;
-    else if (c === "Medium") score += 10;
-
-    if (r === "Low") score += 15;
-    else if (r === "Medium") score += 10;
+    const reasonParts = [];
+    if (withinBudget) reasonParts.push(`Fits within your ${formatCurrency(userBudget, geo.currencySymbol, geo.locale)} budget`);
+    else reasonParts.push(`Requires ${formatCurrency(candFin.required_investment, geo.currencySymbol, geo.locale)} (above current budget)`);
+    reasonParts.push(`est. ${candFin.profit_percentage}% margin (Estimated)`);
 
     betterBusinesses.push({
-      name: item.name || "Alternative",
-      investment: item.investment ?? 300000,
-      demand: d,
-      competition: c,
-      risk: r,
-      ai_score: Math.min(score, 98)
+      name: titleCase(candName),
+      category: candCls.category,
+      investment: candFin.required_investment,
+      budget_fit: withinBudget ? "Within budget" : "Above budget",
+      demand: candItem?.demand || "Estimated",
+      competition: candItem?.competition || "Estimated",
+      risk: candItem?.risk || "Medium",
+      score: Math.min(95, altScore),
+      ai_score: Math.min(95, altScore),
+      estimated_roi: candFin.roi,
+      estimated_monthly_revenue: candFin.monthly_revenue,
+      estimated_monthly_profit: candFin.operating_profit,
+      profit_percentage: candFin.profit_percentage,
+      payback_months: candFin.break_even_months,
+      reason: `${reasonParts.join("; ")}.`,
+      provenance: "Estimated",
+      related: []
     });
   }
 
   betterBusinesses.sort((a, b) => b.ai_score - a.ai_score);
 
-  // Nation-specific actionable 3-stage roadmap
-  let actionPlan = [];
-  if (geo.country === "United States") {
-    actionPlan = [
-      {
-        step: 1,
-        title: "Formation & Federal Compliance (Days 1–15)",
-        description: `Form LLC or C-Corp with the Secretary of State, obtain federal EIN from the IRS, acquire local municipal permits in ${locName}, and open an FDIC-insured business bank account.`
-      },
-      {
-        step: 2,
-        title: "Commercial Procurement & Fitout (Days 16–30)",
-        description: `Source commercial equipment and inventory from verified domestic distributors; establish Net-30 vendor trade accounts to preserve cash float.`
-      },
-      {
-        step: 3,
-        title: "Targeted Launch & Client Acquisition (Days 31–60)",
-        description: "Set up Google Business Profile, deploy geo-targeted Google/Meta local marketing, and launch introductory promotions to build repeat footfall."
-      }
-    ];
-  } else if (geo.country === "United Kingdom") {
-    actionPlan = [
-      {
-        step: 1,
-        title: "Company Incorporation & HMRC Filing (Days 1–15)",
-        description: `Register Private Limited Company with Companies House, obtain UTR from HMRC, register for VAT (if threshold applicable), and set up a dedicated UK business account.`
-      },
-      {
-        step: 2,
-        title: "Commercial Leases & Sourcing (Days 16–30)",
-        description: "Secure premises or virtual office, procure trade equipment from verified UK suppliers, and obtain mandatory public liability coverage."
-      },
-      {
-        step: 3,
-        title: "Local Market Rollout & Loyalty (Days 31–60)",
-        description: "Optimize local digital directory listings, engage neighborhood business associations, and launch initial member retention programs."
-      }
-    ];
-  } else if (geo.country === "United Arab Emirates") {
-    actionPlan = [
-      {
-        step: 1,
-        title: "Commercial Licensing & Corporate Setup (Days 1–15)",
-        description: `Obtain DED mainland or Free Zone commercial license in ${locName}, secure initial corporate approvals, and open a UAE corporate bank account.`
-      },
-      {
-        step: 2,
-        title: "Ejari Registration & Operations (Days 16–30)",
-        description: "Finalize commercial lease with Ejari attestation, complete interior setup, and establish contracts with verified regional distributors."
-      },
-      {
-        step: 3,
-        title: "Market Activation & Outreach (Days 31–60)",
-        description: "Execute targeted digital campaigns across local expat and resident communities, and establish initial commercial supplier partnerships."
-      }
-    ];
-  } else if (geo.country === "India") {
-    actionPlan = [
-      {
-        step: 1,
-        title: "Setup & Statutory Registration (Days 1–15)",
-        description: `Obtain Udyam MSME certificate, GST registration, local municipal Shop Act license in ${locName}, and open a current bank account.`
-      },
-      {
-        step: 2,
-        title: "Supplier Sourcing & Procurement (Days 16–30)",
-        description: "Procure initial setup inventory through wholesale channels; negotiate 15–30 day vendor credit terms to protect working capital."
-      },
-      {
-        step: 3,
-        title: "Hyper-Local Launch (Days 31–60)",
-        description: "Claim Google Business Profile, run geo-targeted local promotions, and introduce a customer referral cashback mechanism."
-      }
-    ];
-  } else {
-    actionPlan = [
-      {
-        step: 1,
-        title: "Legal Registration & Banking (Days 1–15)",
-        description: `Complete national entity registration in ${geo.country}, obtain commercial tax ID, secure local operating permits in ${locName}, and set up a business bank account.`
-      },
-      {
-        step: 2,
-        title: "Supply Chain & Asset Procurement (Days 16–30)",
-        description: "Procure necessary operating equipment and inventory, establish vendor credit lines, and secure required commercial insurance."
-      },
-      {
-        step: 3,
-        title: "Go-to-Market Execution (Days 31–60)",
-        description: "Deploy targeted customer outreach, establish localized online visibility, and introduce launch promotions to secure early revenue."
-      }
-    ];
-  }
-
-  const netProfStr = formatCurrency(financeData.monthly_net_profit || 0, geo.currencySymbol, geo.locale);
+  const netProfStr = formatCurrency(opProfit, geo.currencySymbol, geo.locale);
   const revStr = formatCurrency(financeData.monthly_revenue || 0, geo.currencySymbol, geo.locale);
-  const budgetStr = formatCurrency(financeData.budget || 0, geo.currencySymbol, geo.locale);
-  const reqStr = formatCurrency(financeData.required_investment || 0, geo.currencySymbol, geo.locale);
-  const gapStr = financeData.capital_gap > 0 ? formatCurrency(financeData.capital_gap, geo.currencySymbol, geo.locale) : null;
+  const budgetStr = formatCurrency(userBudget, geo.currencySymbol, geo.locale);
+  const reqStr = formatCurrency(reqInv, geo.currencySymbol, geo.locale);
 
   const insights = [
-    gapStr
-      ? `Budget Assessment: Entered budget is ${budgetStr} against estimated initial requirement of ${reqStr} (Funding Gap: ${gapStr}). Consider micro-scale operations or phased rollout.`
-      : `Budget Assessment: Entered capital of ${budgetStr} is well-aligned with the estimated setup investment of ${reqStr}.`,
-    `Location Advantage: Setting up ${bizName} in ${locName} (${geo.country}) provides direct access to addressable consumer and commercial demand.`,
-    `Operating Margin Target: Target net profit of ${netProfStr}/mo on ${revStr}/mo gross turnover (${financeData.profit_percentage || 35}% net margin).`,
-    `Financial Payback: Projected break-even timeline is ${financeData.break_even || "6.5 Months"} with disciplined working-capital control.`
+    `Feasibility Verdict: ${feasibility} (${scoreData.total_score ?? 0}/100) — ${scoreData.financial_viability_summary || "See score breakdown"}.`,
+    fundingGap > 0
+      ? `Capital Assessment: Budget ${budgetStr} is short by ${formatCurrency(fundingGap, geo.currencySymbol, geo.locale)} against estimated ${reqStr} required.`
+      : `Capital Assessment: Budget ${budgetStr} covers estimated ${reqStr} startup capital.`,
+    `Unit Economics: Projected operating profit of ${netProfStr}/mo on ${revStr}/mo revenue (${financeData.profit_percentage ?? 0}% margin).`,
+    `Market Evidence: ${marketIntel?.data_quality || "Insufficient Data"} quality in ${locName} (${compIntensity} competition).`
   ];
 
+  const action_items = actionPlan.map((s) => `${s.title}: ${s.description}`);
+
   return {
+    decision_status,
+    feasibility_status: feasibility,
+    decision_reasoning: {
+      viability_summary: scoreData.financial_viability_summary || feasibility,
+      reasons_for,
+      reasons_against,
+      financial_constraints,
+      market_constraints,
+      critical_risks,
+      conditions_to_change_decision
+    },
     insights,
     action_plan: actionPlan,
-    better_businesses: betterBusinesses.slice(0, 4),
+    action_items,
+    better_businesses: betterBusinesses,
+    smart_alternatives: betterBusinesses,
     recommendation: insights.join("\n")
   };
 }

@@ -10,6 +10,12 @@ import { BUSINESS_DATA } from "./businessData.js";
 import { getAIMentorReply } from "./geminiService.js";
 import { generateGrowthPlaybook } from "./growthEngine.js";
 import { validateBusinessInput } from "./validator.js";
+import { classifyBusinessConcept } from "./businessClassifier.js";
+import { parseLocationAndCurrency } from "./geoCurrency.js";
+import { resolveLocation } from "./locationResolver.js";
+import { collectMarketData } from "./placesCollector.js";
+import { analyzeLocalMarket } from "./marketIntelligence.js";
+import { assessBusinessRisks } from "./riskAssessment.js";
 import { authRouter } from "../auth.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -45,7 +51,236 @@ function saveSiteContent() {
 
 loadSiteContent();
 
-// ── 1. Feasibility Analysis ────────────────────────────────────────
+// ── 1. Feasibility Analysis (Unified Single Source of Truth) ───────
+export async function buildAnalysisReport({
+  business,
+  location,
+  budget,
+  useAI = true,
+  overrides = {},
+  marketOptions = {}
+}) {
+  const biz = (business || "").trim();
+  const loc = (location || "").trim();
+  const bgt = Number(budget) || 0;
+
+  // 1. Dynamic business concept classification (Layer 2)
+  const classification = await classifyBusinessConcept({
+    business: biz,
+    location: loc,
+    budget: bgt,
+    useAI
+  });
+
+  // 2. Location Resolution & Market Intelligence (Phase 4: Layers 3–8)
+  const locationInfo = await resolveLocation(loc, marketOptions);
+  const collectedData = await collectMarketData({
+    business: biz,
+    classification,
+    locationResolution: locationInfo,
+    options: marketOptions
+  });
+  const marketIntel = analyzeLocalMarket({
+    business: biz,
+    classification,
+    locationResolution: locationInfo,
+    collectedData
+  });
+
+  // 3. Business-Specific Financial Simulation (Phase 3)
+  const compLevel = marketIntel.competition_indicators.intensity !== "Insufficient Data"
+    ? marketIntel.competition_indicators.intensity
+    : "Medium";
+
+  const financeRes = calculateFinance({
+    business: biz,
+    location: loc,
+    budget: bgt,
+    classification,
+    demand: marketIntel.catchment_context.anchors_observed.length > 0 ? "High" : "Medium",
+    competition: compLevel,
+    risk: "Low",
+    overrides
+  });
+
+  // 4. Explainable Multi-Dimension Feasibility Score (Phase 6)
+  const scoreRes = calculateBusinessScore({
+    business: biz,
+    location: loc,
+    classification,
+    financeData: financeRes,
+    marketIntel
+  });
+
+  // 5. Business-Specific Risk Assessment (Phase 6)
+  const riskAssessment = assessBusinessRisks({
+    business: biz,
+    classification,
+    financeData: financeRes,
+    marketIntel
+  });
+
+  // 6. Explainable Decision, Recommendation & Alternatives (Phase 6)
+  const recRes = getRecommendation(biz, loc, scoreRes, financeRes, classification, marketIntel, riskAssessment);
+
+  // 5. RAG context (schemes & insights) & Geo metadata
+  const ragRes = retrieveRagContext(biz, loc);
+  const geo = parseLocationAndCurrency(loc);
+
+  const reqInv = financeRes.required_investment ?? bgt;
+  const capitalGap = financeRes.capital_gap ?? Math.max(0, reqInv - bgt);
+  const budgetTier =
+    bgt >= reqInv * 1.2
+      ? { label: "Surplus Capital", emoji: "✅" }
+      : bgt >= reqInv
+        ? { label: "Budget Aligned", emoji: "👍" }
+        : bgt >= reqInv * 0.7
+          ? { label: "Lean Setup", emoji: "⚠️" }
+          : { label: "Funding Gap", emoji: "🚨" };
+
+  const data_provenance = {
+    input: "User-Provided",
+    classification: classification.classification_source || "Estimated",
+    financials: "Calculated",
+    location_resolution: marketIntel.provenance.location_resolution,
+    location_and_competitors: marketIntel.provenance.competitors,
+    demand_indicators: marketIntel.provenance.demand_indicators,
+    micro_location: marketIntel.provenance.micro_location,
+    recommendations: "Calculated"
+  };
+
+  const data_limitations = [
+    "Financial projections are calculated deterministically using archetype-specific unit economics and estimated local cost assumptions.",
+    ...(marketIntel.limitations || [])
+  ];
+  if (classification.is_ambiguous) {
+    data_limitations.unshift(
+      `Business concept "${biz}" is broad; review the clarification questions and assumptions below.`
+    );
+  }
+  if (locationInfo.clarification_needed && locationInfo.clarification_message) {
+    data_limitations.unshift(locationInfo.clarification_message);
+  }
+
+  const combinedClarifications = [
+    ...(classification.clarification_questions || []),
+    ...(locationInfo.clarification_needed && locationInfo.clarification_message
+      ? [locationInfo.clarification_message]
+      : [])
+  ];
+
+  return {
+    business: biz,
+    location: loc,
+    budget: bgt,
+    category: classification.category,
+    archetype: classification.archetype,
+    classification,
+    is_ambiguous: Boolean(classification.is_ambiguous || locationInfo.clarification_needed),
+    clarification_questions: combinedClarifications,
+    assumptions_disclosure: [
+      ...(classification.assumptions_disclosure || []),
+      ...(financeRes.financial_assumptions || [])
+    ],
+    missing_data: financeRes.missing_data || [],
+    data_provenance,
+    data_quality: marketIntel.data_quality,
+    data_limitations,
+    location_resolution: marketIntel.location_resolution,
+    coordinates: marketIntel.coordinates,
+    market_data: marketIntel.market_data,
+    competitors: marketIntel.competitors,
+    competition_indicators: marketIntel.competition_indicators,
+    demand_indicators: marketIntel.demand_indicators,
+    catchment_context: marketIntel.catchment_context,
+    micro_location_analysis: marketIntel.micro_location_analysis,
+    model_id: financeRes.model_id,
+    model_name: financeRes.model_name,
+    score: scoreRes.total_score ?? 55,
+    total_score: scoreRes.total_score ?? 55,
+    rating: scoreRes.rating || "Average",
+    feasibility_status: scoreRes.feasibility_status || recRes.feasibility_status || "Viable with caution",
+    financial_viability: {
+      summary: scoreRes.financial_viability_summary,
+      operating_profit: financeRes.operating_profit,
+      profit_percentage: financeRes.profit_percentage,
+      break_even_revenue: financeRes.break_even_revenue,
+      break_even_months: financeRes.break_even_months,
+      funding_gap: financeRes.funding_gap,
+      working_capital: financeRes.working_capital
+    },
+    score_methodology: scoreRes.score_methodology || {},
+    decision_status: recRes.decision_status || "Recommended with caution",
+    decision_reasoning: recRes.decision_reasoning || {},
+    risk_assessment: riskAssessment,
+    risk_analysis: {
+      level: riskAssessment.overall_risk_level,
+      high_risk_count: riskAssessment.high_risk_count,
+      risks: riskAssessment.risks
+    },
+    budget_tier: budgetTier,
+    score_breakdown: scoreRes.score_breakdown || [],
+    score_formula: scoreRes.score_formula || "",
+    budget_analysis: scoreRes.budget_analysis || {},
+    demand_analysis: scoreRes.demand_analysis || {},
+    competition_analysis: scoreRes.competition_analysis || {},
+    location_analysis: scoreRes.location_analysis || {},
+    capital_gap: capitalGap,
+    funding_gap: financeRes.funding_gap ?? capitalGap,
+    required_investment: reqInv,
+    estimated_investment: reqInv,
+    working_capital: financeRes.working_capital,
+    underfunded_components: financeRes.underfunded_components || [],
+    capex_allocation: financeRes.capex_allocation || [],
+    fixed_costs: financeRes.fixed_costs ?? 0,
+    fixed_cost_breakdown: financeRes.fixed_cost_breakdown || {},
+    fixed_cost_share_pct: financeRes.fixed_cost_share_pct ?? null,
+    variable_costs: financeRes.variable_costs ?? 0,
+    variable_cost_pct: financeRes.variable_cost_pct ?? null,
+    expense_ratio_pct: financeRes.expense_ratio_pct ?? null,
+    capital_adequacy_pct: financeRes.capital_adequacy_pct ?? null,
+    gross_profit: financeRes.gross_profit ?? 0,
+    contribution_margin_pct: financeRes.contribution_margin_pct ?? null,
+    monthly_revenue: financeRes.monthly_revenue ?? 0,
+    monthly_expenses: financeRes.monthly_expenses ?? 0,
+    monthly_net_profit: financeRes.monthly_net_profit ?? 0,
+    operating_profit: financeRes.operating_profit ?? financeRes.monthly_net_profit ?? 0,
+    profit_percentage: financeRes.profit_percentage ?? null,
+    profit_margin: financeRes.profit_margin || "N/A",
+    estimated_revenue: financeRes.monthly_revenue ?? 0,
+    estimated_expenses: financeRes.monthly_expenses ?? 0,
+    estimated_profit: financeRes.monthly_net_profit ?? 0,
+    annual_revenue: financeRes.annual_revenue ?? (financeRes.monthly_revenue * 12),
+    annual_expenses: financeRes.annual_expenses ?? (financeRes.monthly_expenses * 12),
+    annual_profit: financeRes.annual_profit ?? (financeRes.monthly_net_profit * 12),
+    annual_roi_percent: financeRes.annual_roi_percent ?? null,
+    roi: financeRes.roi || "N/A",
+    break_even_revenue: financeRes.break_even_revenue ?? null,
+    break_even_months: financeRes.break_even_months ?? null,
+    break_even: financeRes.break_even || "Not achievable at current assumptions",
+    capacity_utilization_pct: financeRes.capacity_utilization_pct ?? 0,
+    max_revenue_capacity: financeRes.max_revenue_capacity ?? 0,
+    unit_economics: financeRes.unit_economics || {},
+    scenarios: financeRes.scenarios || {},
+    projection_series: financeRes.projection_series || [],
+    growth_potential: financeRes.growth_potential || "Stable",
+    recommendation: recRes.recommendation || "",
+    insights: recRes.insights || [],
+    action_plan: recRes.action_plan || [],
+    action_items: recRes.action_items || [],
+    better_businesses: recRes.better_businesses || [],
+    smart_alternatives: recRes.smart_alternatives || [],
+    schemes: ragRes.schemes || [],
+    defaultSchemes: geo.defaultSchemes || [],
+    governmentSchemeName: geo.governmentSchemeName || "",
+    market_insights: ragRes.insights || [],
+    currencySymbol: financeRes.currencySymbol || geo.currencySymbol || "₹",
+    locale: financeRes.locale || geo.locale || "en-IN",
+    country: financeRes.country || geo.country || "India",
+    isInternational: (financeRes.country || geo.country) !== "India"
+  };
+}
+
 const handleAnalyze = async (req, res) => {
   try {
     const biz = (req.body.business || "").trim();
@@ -53,7 +288,7 @@ const handleAnalyze = async (req, res) => {
     const bgt = Number(req.body.budget) || 0;
 
     // Validate real business idea and location
-    const validation = validateBusinessInput(biz, loc);
+    const validation = validateBusinessInput(biz, loc, { requireLocation: true });
     if (!validation.valid) {
       return res.status(400).json({ error: validation.error });
     }
@@ -62,70 +297,7 @@ const handleAnalyze = async (req, res) => {
       return res.status(400).json({ error: "Please enter an available budget greater than ₹0." });
     }
 
-    // 1. Score calculation
-    const scoreRes = calculateBusinessScore(biz, loc, bgt);
-
-    // 2. Finance calculation
-    const financeRes = calculateFinance(
-      biz,
-      loc,
-      bgt,
-      scoreRes.demand || "High",
-      scoreRes.competition || "Medium",
-      scoreRes.risk || "Low"
-    );
-
-    // 3. Recommendation & Action Plan
-    const recRes = getRecommendation(biz, loc, scoreRes, financeRes);
-
-    // 4. RAG context (schemes & insights)
-    const ragRes = retrieveRagContext(biz, loc);
-
-    const combined = {
-      business: biz,
-      location: loc,
-      budget: bgt,
-      score: scoreRes.total_score ?? 85,
-      total_score: scoreRes.total_score ?? 85,
-      rating: scoreRes.rating || "Good",
-      score_breakdown: scoreRes.score_breakdown || [],
-      score_formula: scoreRes.score_formula || "Budget 60 + demand 10 + competition 10 + risk 10 + location 10 = 100 points",
-      budget_analysis: scoreRes.budget_analysis || {},
-      demand_analysis: scoreRes.demand_analysis || {},
-      competition_analysis: scoreRes.competition_analysis || {},
-      risk_analysis: scoreRes.risk_analysis || {},
-      location_analysis: scoreRes.location_analysis || {},
-      budget: bgt,
-      capital_gap: financeRes.capital_gap ?? Math.max(0, (financeRes.required_investment ?? bgt) - bgt),
-      required_investment: financeRes.required_investment ?? bgt,
-      estimated_investment: financeRes.required_investment ?? bgt,
-      monthly_revenue: financeRes.monthly_revenue ?? 0,
-      monthly_expenses: financeRes.monthly_expenses ?? 0,
-      monthly_net_profit: financeRes.monthly_net_profit ?? 0,
-      profit_percentage: financeRes.profit_percentage ?? 28,
-      profit_margin: financeRes.profit_margin || "28%",
-      estimated_revenue: financeRes.monthly_revenue ?? 0,
-      estimated_expenses: financeRes.monthly_expenses ?? 0,
-      estimated_profit: financeRes.monthly_net_profit ?? 0,
-      annual_revenue: financeRes.annual_revenue ?? (financeRes.monthly_revenue * 12),
-      annual_expenses: financeRes.annual_expenses ?? (financeRes.monthly_expenses * 12),
-      annual_profit: financeRes.annual_profit ?? (financeRes.monthly_net_profit * 12),
-      annual_roi_percent: financeRes.annual_roi_percent ?? 0,
-      roi: financeRes.roi || "0%",
-      break_even_months: financeRes.break_even_months ?? 12.0,
-      break_even: financeRes.break_even || "12 Months",
-      growth_potential: financeRes.growth_potential || "Stable",
-      recommendation: recRes.recommendation || "",
-      insights: recRes.insights || [],
-      action_plan: recRes.action_plan || [],
-      better_businesses: recRes.better_businesses || [],
-      schemes: ragRes.schemes || [],
-      market_insights: ragRes.insights || [],
-      currencySymbol: financeRes.currencySymbol || "₹",
-      country: financeRes.country || "India",
-      isInternational: financeRes.country !== "India"
-    };
-
+    const combined = await buildAnalysisReport({ business: biz, location: loc, budget: bgt });
     return res.json(combined);
   } catch (error) {
     console.error("Error in /analyze:", error);
@@ -277,7 +449,17 @@ aiRouter.post("/chat", handleChat);
 // ── 5b. Global AI Growth Playbook Engine ───────────────────────────
 const handleGrowthPlaybook = async (req, res) => {
   try {
-    const { business, location, category, stage, notes, budget, currency } = req.body || {};
+    const {
+      business,
+      location,
+      category,
+      stage,
+      notes,
+      budget,
+      currency,
+      financialContext,
+      marketContext
+    } = req.body || {};
 
     // Validate if business is gibberish
     if (business) {
@@ -294,7 +476,9 @@ const handleGrowthPlaybook = async (req, res) => {
       stage,
       notes,
       budget,
-      currency
+      currency,
+      financialContext,
+      marketContext
     });
     return res.json({ ok: true, data: playbook });
   } catch (error) {

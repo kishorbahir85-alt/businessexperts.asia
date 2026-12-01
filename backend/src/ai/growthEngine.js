@@ -17,7 +17,9 @@ export async function generateGrowthPlaybook({
   stage = "",
   notes = "",
   budget = "",
-  currency = ""
+  currency = "",
+  financialContext = null,
+  marketContext = null
 }) {
   const biz = (business || "").trim();
   const rawLoc = (location || "").trim();
@@ -131,6 +133,30 @@ JSON Schema:
 
   // 2. High-Accuracy Semantic & Industry Engine with 8 distinct pillars & rotation
   const result = buildTailoredTips(biz, loc, cat, recentHistory);
+
+  // Phase 6: Enrich tips with priority, basis, and financial-stability guard
+  const isUnstable =
+    (financialContext?.operating_profit != null && financialContext.operating_profit <= 0) ||
+    (financialContext?.funding_gap != null && financialContext.funding_gap > 0);
+
+  result.tips = result.tips.map((t, idx) => {
+    let updated = { ...t };
+    if (isUnstable && (t.id === "growth" || t.badge === "08")) {
+      updated = {
+        ...t,
+        title: `Stabilize Unit Economics Before Expanding ${biz}`,
+        tip: `Focus on achieving positive monthly cash flow and closing any funding gap before adding new outlets or capacity.`
+      };
+    }
+    return {
+      ...updated,
+      priority: idx < 3 || (isUnstable && t.id === "profit") ? "High" : "Medium",
+      basis: marketContext?.competition_intensity === "High" && t.id === "marketing"
+        ? `High competition in ${loc || "target market"}`
+        : `${cat || "Business"} operational & financial profile`
+    };
+  });
+
   recordHistoryForBusiness(biz, loc, result.tips);
   return result;
 }

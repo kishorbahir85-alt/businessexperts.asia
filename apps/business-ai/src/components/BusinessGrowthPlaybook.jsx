@@ -72,6 +72,8 @@ export default function BusinessGrowthPlaybook({
   business = "",
   location = "",
   category = "",
+  financialContext = null,
+  marketContext = null,
   standalone = false,
   playbookData = null
 }) {
@@ -96,7 +98,9 @@ export default function BusinessGrowthPlaybook({
         body: JSON.stringify({
           business: targetBiz,
           location: targetLoc,
-          category
+          category,
+          financialContext,
+          marketContext
         })
       });
 
@@ -140,29 +144,29 @@ export default function BusinessGrowthPlaybook({
   const tips = data?.tips || [];
 
   return (
-    <section className={`rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 space-y-3.5 shadow-xs text-left ${standalone ? 'max-w-4xl mx-auto my-6' : ''}`}>
+    <section className={`rounded-2xl bg-white dark:bg-slate-900 border border-[#bbf7d0] dark:border-slate-800 p-6 sm:p-7 space-y-5 text-left ${standalone ? 'max-w-4xl mx-auto my-6' : ''}`}>
       
       {/* ══ Header: Clean Title & Quick Actions ══ */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800/80">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="text-base sm:text-lg font-black text-[#061c16] dark:text-white tracking-tight flex items-center gap-2">
-              <TrendingUp size={17} className="text-[#047857] dark:text-emerald-400" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800/80">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl font-extrabold text-[#061c16] dark:text-white tracking-tight flex items-center gap-2">
+              <TrendingUp size={19} className="text-[#047857] dark:text-emerald-400" />
               Business Growth Tips
             </h2>
             {data?.business && (
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold border border-emerald-200/80 dark:border-emerald-800/60">
+              <span className="px-3 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200/80 dark:border-emerald-800/60">
                 {data.business}
               </span>
             )}
             {validLoc && (
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-medium flex items-center gap-1">
-                <MapPin size={10} className="text-emerald-600" />
+              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium flex items-center gap-1">
+                <MapPin size={12} className="text-emerald-600" />
                 {validLoc}
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+          <p className="text-sm text-slate-600 dark:text-slate-400 font-normal">
             {data?.summary || `8 practical, business-specific steps to grow your ${data?.business || cleanBiz}${validLoc ? ` in ${validLoc}` : ''}.`}
           </p>
         </div>
@@ -193,32 +197,32 @@ export default function BusinessGrowthPlaybook({
 
       {/* ══ Exactly 8 Compact, Industry-Specific Tips (2-Column Grid) ══ */}
       {!loading && tips.length >= 8 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 pt-1">
           {tips.slice(0, 8).map((item, idx) => {
-            const Icon = ICON_MAP[item.id] || Sparkles;
-            const colors = COLOR_MAP[item.id] || COLOR_MAP.profit;
             const badgeNumber = item.badge || `0${idx + 1}`;
 
             return (
               <div
                 key={item.id || idx}
-                className="p-3 sm:p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800/80 space-y-1.5 hover:border-emerald-500/40 transition flex flex-col justify-between"
+                className="pb-4 border-b border-slate-100 dark:border-slate-800/80 space-y-1.5 flex flex-col justify-between"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border ${colors.badge}`}>
-                      [{badgeNumber}] {item.category}
+                    <span className="text-xs font-bold tracking-wide text-[#047857] dark:text-emerald-400 uppercase">
+                      {badgeNumber} · {item.category}
                     </span>
-                    <div className={`size-6 rounded-md flex items-center justify-center shrink-0 ${colors.iconBg}`}>
-                      <Icon size={12} />
-                    </div>
+                    {item.priority && (
+                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        {item.priority} priority
+                      </span>
+                    )}
                   </div>
 
-                  <h3 className="text-xs sm:text-[13px] font-bold text-[#061c16] dark:text-white leading-snug">
+                  <h3 className="text-base font-bold text-[#061c16] dark:text-white leading-snug">
                     {item.title}
                   </h3>
 
-                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 font-normal leading-relaxed">
+                  <p className="text-sm text-slate-600 dark:text-slate-300 font-normal leading-relaxed">
                     {item.tip}
                   </p>
                 </div>

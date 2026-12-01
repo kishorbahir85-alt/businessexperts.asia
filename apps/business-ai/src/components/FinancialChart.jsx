@@ -1,18 +1,15 @@
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { FaChartBar } from "react-icons/fa";
 import { formatCurrency } from "../utils/geoCurrency";
+import { extractProjectionChartData, extractFinancialPercentages } from "../utils/reportAdapter";
 
-function CustomFinancialTooltip({ active, payload, label }) {
+function CustomFinancialTooltip({ active, payload, label, currencySymbol = "₹", locale = "en-IN" }) {
   if (!active || !payload || !payload.length) return null;
 
-  const revItem = payload.find(p => p.dataKey === "revenue");
-  const expItem = payload.find(p => p.dataKey === "expenses");
-  const prfItem = payload.find(p => p.dataKey === "profit");
-
-  const revVal = revItem ? Number(revItem.value) : 100;
-  const expVal = expItem ? Number(expItem.value) : 70;
-  const prfVal = prfItem ? Number(prfItem.value) : 30;
-
+  const row = payload[0]?.payload || {};
+  const revVal = Number(row.revenue ?? 0);
+  const expVal = Number(row.expenses ?? 0);
+  const prfVal = Number(row.profit ?? 0);
   const expPct = revVal > 0 ? Math.round((expVal / revVal) * 100) : 0;
   const prfPct = revVal > 0 ? Math.round((prfVal / revVal) * 100) : 0;
 
@@ -41,11 +38,11 @@ function CustomFinancialTooltip({ active, payload, label }) {
         <span style={{
           fontSize: "10px",
           fontWeight: 700,
-          color: "#047857",
-          backgroundColor: "#ecfdf5",
+          color: prfVal < 0 ? "#b91c1c" : "#047857",
+          backgroundColor: prfVal < 0 ? "#fef2f2" : "#ecfdf5",
           padding: "2px 8px",
           borderRadius: "6px",
-          border: "1px solid #a7f3d0",
+          border: `1px solid ${prfVal < 0 ? "#fecaca" : "#a7f3d0"}`,
           whiteSpace: "nowrap",
           flexShrink: 0,
           lineHeight: "1.4"
@@ -55,29 +52,26 @@ function CustomFinancialTooltip({ active, payload, label }) {
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "11px" }}>
-        {/* Revenue */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "14px" }}>
           <span style={{ display: "flex", alignItems: "center", gap: "6px", color: "#475569", fontWeight: 600 }}>
             <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#2563eb", display: "inline-block" }} />
             Revenue
           </span>
           <span style={{ fontWeight: 800, color: "#1e40af", fontSize: "12px" }}>
-            100%
+            {revVal > 0 ? "100%" : "0%"}
           </span>
         </div>
 
-        {/* Expenses */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "14px" }}>
           <span style={{ display: "flex", alignItems: "center", gap: "6px", color: "#475569", fontWeight: 600 }}>
             <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#ef4444", display: "inline-block" }} />
-            Expenses
+            Expenses (Fixed + Var)
           </span>
           <span style={{ fontWeight: 800, color: "#dc2626", fontSize: "12px" }}>
             {expPct}%
           </span>
         </div>
 
-        {/* Net Profit */}
         <div style={{
           display: "flex",
           alignItems: "center",
@@ -88,9 +82,9 @@ function CustomFinancialTooltip({ active, payload, label }) {
         }}>
           <span style={{ display: "flex", alignItems: "center", gap: "6px", color: "#065f46", fontWeight: 700 }}>
             <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#10b981", display: "inline-block" }} />
-            Net Profit
+            Operating Profit
           </span>
-          <span style={{ fontWeight: 900, color: "#047857", fontSize: "12px" }}>
+          <span style={{ fontWeight: 900, color: prfVal < 0 ? "#dc2626" : "#047857", fontSize: "12px" }}>
             {prfPct}%
           </span>
         </div>
@@ -105,50 +99,56 @@ function FinancialChart({ result }) {
   const currencySymbol = result.currencySymbol || "₹";
   const locale = result.locale || "en-IN";
 
-  const revenue = Number(result.estimated_revenue ?? result.monthly_revenue ?? 0);
-  const expenses = Number(result.estimated_expenses ?? result.monthly_expenses ?? 0);
+  const chartData = extractProjectionChartData(result);
+  if (chartData.length === 0) return null;
 
-  // Realistic operational ramp-up curves:
-  // Month 1: 70% (soft opening / initial customer discovery)
-  // Month 2: 82% (early traction / repeat business begins)
-  // Month 3: 92% (operational pace stabilizes)
-  // Month 4: 100% (target steady-state operating level)
-  // Month 5: 106% (word-of-mouth & referral growth)
-  // Month 6: 112% (optimised operations & customer base expansion)
-  const rampRatios = [0.70, 0.82, 0.92, 1.00, 1.06, 1.12];
-
-  const chartData = rampRatios.map((ratio, index) => {
-    const projectedRevenue = Math.round(revenue * ratio);
-    // Fixed costs (rent, base utilities, minimal staff ~35%) + variable costs (stock, labor, utilities ~65%)
-    const fixedExp = expenses * 0.35;
-    const variableExp = (expenses * 0.65) * ratio;
-    const projectedExpenses = Math.round(fixedExp + variableExp);
-    const projectedProfit = Math.max(0, projectedRevenue - projectedExpenses);
-
-    return {
-      month: `M${index + 1}`,
-      revenue: projectedRevenue,
-      expenses: projectedExpenses,
-      profit: projectedProfit,
-    };
-  });
+  const pcts = extractFinancialPercentages(result);
+  const scenarios = result.scenarios;
 
   return (
     <section className="chart-section">
       <div className="section-heading compact">
         <div className="section-icon"><FaChartBar /></div>
         <div>
-          <p className="section-eyebrow">FINANCIAL PROJECTION</p>
-          <h2>6-month revenue, expenses & profit</h2>
-          <p>Realistic operational ramp-up model based on market conditions and target overhead. Actual performance will vary.</p>
+          <p className="section-eyebrow">FINANCIAL PROJECTION • {result.model_name || 'Calculated Model'}</p>
+          <h2>6-month revenue, expenses &amp; profit</h2>
+          <p>Business-specific ramp-up model separating fixed and variable costs. Actual performance will vary.</p>
         </div>
       </div>
 
       <div className="chart-summary-row">
-        <span><b>Revenue Turnover</b> {result.estimated_investment ? Math.round((revenue / result.estimated_investment) * 100) : 100}%</span>
-        <span><b>Expense Ratio</b> {revenue > 0 ? Math.round((expenses / revenue) * 100) : 65}%</span>
-        <span><b>Profit Margin</b> {revenue > 0 ? Math.round(((revenue - expenses) / revenue) * 100) : 28}%</span>
+        <span><b>Fixed Cost Share</b> {pcts.formatted.fixedShare}</span>
+        <span><b>Variable Cost Share</b> {pcts.formatted.variableShare}</span>
+        <span><b>Expense Ratio</b> {pcts.formatted.expenseRatio}</span>
+        <span><b>Profit Margin</b> {pcts.formatted.operatingMargin}</span>
       </div>
+
+      {scenarios?.conservative && scenarios?.base && scenarios?.optimistic && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#bbf7d0] dark:divide-slate-800 rounded-xl bg-[#f0fdf4] dark:bg-slate-900/70 border border-[#bbf7d0] dark:border-slate-800">
+          {[
+            { key: 'conservative', label: 'Conservative (75%)' },
+            { key: 'base', label: 'Base Case (100%)' },
+            { key: 'optimistic', label: 'Optimistic (120% cap)' }
+          ].map(({ key, label }) => {
+            const sc = scenarios[key];
+            const scExpPct = sc.monthly_revenue > 0
+              ? `${Number(((sc.total_expenses / sc.monthly_revenue) * 100).toFixed(1))}%`
+              : "N/A";
+            const scMargin = sc.monthly_revenue > 0 ? `${sc.profit_margin_pct}%` : "N/A";
+            return (
+              <div key={key} className="p-4 text-left space-y-1">
+                <div className="font-bold text-[#065f46] dark:text-emerald-400 uppercase text-xs tracking-wide">{label}</div>
+                <div className="text-sm font-medium text-[#061c16] dark:text-white">
+                  Expense Ratio: <strong>{scExpPct}</strong>
+                </div>
+                <div className={`text-sm font-bold ${sc.operating_profit < 0 ? 'text-rose-600' : 'text-[#047857] dark:text-emerald-400'}`}>
+                  Profit Margin: {scMargin}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="chart-frame">
         <ResponsiveContainer width="100%" height="100%">
@@ -166,7 +166,7 @@ function FinancialChart({ result }) {
                 return `${currencySymbol}${v}`;
               }}
             />
-            <Tooltip content={<CustomFinancialTooltip />} />
+            <Tooltip content={<CustomFinancialTooltip currencySymbol={currencySymbol} locale={locale} />} />
             <Legend
               wrapperStyle={{ paddingTop: 10, fontSize: 12 }}
               formatter={(value) => {

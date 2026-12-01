@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { formatCurrency } from "../utils/geoCurrency";
+import { extractFinancialPercentages } from "../utils/reportAdapter";
 
 function getBadge(value = "") {
   const level = String(value).toLowerCase();
@@ -60,10 +61,11 @@ function AnalysisCard({ result }) {
   const decisionStatus = result.decision_status;
 
   const pctMetrics = result.percentageAnalysis?.metrics || [];
-  const netMargin = result.profit_percentage ?? pctMetrics.find(m => m.id === 'net_profit_margin')?.value ?? 35;
-  const growthRate = pctMetrics.find(m => m.id === 'market_growth')?.value ?? 14.5;
-  const compStrength = pctMetrics.find(m => m.id === 'competitive_strength')?.value ?? 72;
-  const successPot = pctMetrics.find(m => m.id === 'overall_success')?.value ?? 84;
+  const pcts = extractFinancialPercentages(result);
+  const netMargin = pcts?.operatingMarginPct ?? null;
+  const growthRate = pctMetrics.find(m => m.id === 'market_growth')?.value ?? null;
+  const compStrength = pctMetrics.find(m => m.id === 'competitive_strength')?.value ?? null;
+  const successPot = pctMetrics.find(m => m.id === 'overall_success')?.value ?? null;
 
   const decisionColors = isLight ? {
     'Highly Recommended': { bg: '#f0fdf4', border: '#bbf7d0', text: '#15803d' },
@@ -80,18 +82,19 @@ function AnalysisCard({ result }) {
 
   const details = [
     { icon: <BriefcaseBusiness size={17} />, label: "Business", value: result.business ?? "N/A", type: "text" },
+    ...(result.category ? [{ icon: <Brain size={17} />, label: "Category", value: result.category, type: "text" }] : []),
     ...(matchedBiz && matchedBiz.toLowerCase() !== (result.business || '').toLowerCase() ? [{ icon: <Brain size={17} />, label: "Matched to", value: matchedBiz, type: "text" }] : []),
-    { icon: <MapPin size={17} />, label: "Location", value: result.location ?? "N/A", type: "text" },
-    { icon: <TrendingUp size={17} />, label: "Est. Net Profit Margin", value: `${netMargin}%`, type: "text" },
-    { icon: <TrendingUp size={17} />, label: "Market Growth Rate", value: `${growthRate}%/yr`, type: "text" },
-    { icon: <ShieldAlert size={17} />, label: "Competitive Strength", value: `${compStrength}%`, type: "text" },
-    { icon: <ShieldCheck size={17} />, label: "Success Potential", value: `${successPot}%`, type: "text" },
+    { icon: <MapPin size={17} />, label: "Location", value: result.location_resolution?.resolved_name || result.location || "N/A", type: "text" },
+    { icon: <TrendingUp size={17} />, label: "Est. Net Profit Margin", value: netMargin !== null ? `${netMargin}%` : "N/A", type: "text" },
+    ...(growthRate !== null ? [{ icon: <TrendingUp size={17} />, label: "Market Growth Rate", value: `${growthRate}%/yr`, type: "text" }] : []),
+    ...(compStrength !== null ? [{ icon: <ShieldAlert size={17} />, label: "Competitive Strength", value: `${compStrength}%`, type: "text" }] : []),
+    ...(successPot !== null ? [{ icon: <ShieldCheck size={17} />, label: "Success Potential", value: `${successPot}%`, type: "text" }] : []),
     { icon: <Wallet size={17} />, label: "Your Budget", value: result.budget != null ? formatCurrency(result.budget, result.currencySymbol, result.locale) : "N/A", type: "text" },
     { icon: <Wallet size={17} />, label: "Est. Required", value: result.estimated_investment != null ? formatCurrency(result.estimated_investment, result.currencySymbol, result.locale) : "N/A", type: "text" },
     ...(result.capital_gap > 0 ? [{ icon: <Wallet size={17} />, label: "Funding Gap", value: formatCurrency(result.capital_gap, result.currencySymbol, result.locale), type: "text" }] : []),
-    { icon: <Star size={17} />, label: "Market Demand", value: result.demand_analysis?.level ?? "Very High", type: "badge" },
-    { icon: <ShieldAlert size={17} />, label: "Competition", value: result.competition_analysis?.level ?? "Medium", type: "badge" },
-    { icon: <ShieldCheck size={17} />, label: "Risk Level", value: result.risk_analysis?.level ?? "Low", type: "badge" },
+    { icon: <Star size={17} />, label: "Market Demand", value: result.demand_analysis?.level ?? "Estimated", type: "badge" },
+    { icon: <ShieldAlert size={17} />, label: "Competition", value: result.competition_indicators?.intensity && result.competition_indicators.intensity !== "Insufficient Data" ? result.competition_indicators.intensity : (result.competition_analysis?.level ?? "Insufficient Data"), type: "badge" },
+    { icon: <ShieldCheck size={17} />, label: "Data Quality", value: result.data_quality ?? "Estimated", type: "badge" },
   ];
 
   return (
@@ -112,20 +115,19 @@ function AnalysisCard({ result }) {
               value={progressValue}
               text={scoreText}
               styles={buildStyles({
-                textSize: "22px",
-                pathColor: isLight ? "#16a34a" : "#1688ff",
-                textColor: isLight ? "#0f172a" : "#f8fafc",
-                trailColor: isLight ? "#cbd5e1" : "#16233d",
+                textSize: "24px",
+                pathColor: isLight ? "#047857" : "#10b981",
+                textColor: isLight ? "#061c16" : "#f8fafc",
+                trailColor: isLight ? "#dcfce7" : "#16233d",
                 strokeLinecap: "round",
               })}
             />
           </div>
-          <span className="score-label">BUSINESS HEALTH SCORE (%)</span>
-          <strong>{rawScore}%</strong>
-          <div className="score-rating-pill">{derivedRating} ({rawScore}%)</div>
-          <p>Calculated from five transparent weighted signals. The displayed score is the exact sum of the contributions shown below.</p>
+          <span className="score-label">FEASIBILITY SCORE</span>
+          <div className="score-rating-pill">{result.feasibility_status || derivedRating} · {derivedRating}</div>
+          <p>{result.score_methodology?.note || "Calculated from seven weighted feasibility dimensions. This is a deterministic indicator, not a probability of success."}</p>
           <span className="score-budget-note">{budgetMessage}</span>
-          <span className="score-formula-note">{result.score_formula ?? "Budget 60 + demand 10 + competition 10 + risk 10 + location 10 = 100 points"}</span>
+          <span className="score-formula-note">{result.score_formula}</span>
         </div>
 
         <div className="overview-panel">
@@ -137,9 +139,9 @@ function AnalysisCard({ result }) {
             <span className={`confidence-badge ${getBadge(result.rating)}`}>{derivedRating}</span>
           </div>
           {decisionStatus && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '8px 0 4px', padding: '8px 12px', borderRadius: '10px', background: dc.bg, border: `1px solid ${dc.border}` }}>
-              <span style={{ fontSize: '11px', fontWeight: 800, color: dc.text }}>🎯 {decisionStatus}</span>
-              {budgetTier && <span style={{ fontSize: '10px', color: isLight ? '#475569' : '#64748b', marginLeft: 'auto', fontWeight: 700 }}>{budgetTier.emoji} {budgetTier.label}</span>}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '4px 0', padding: '10px 14px', borderRadius: '10px', background: dc.bg, border: `1px solid ${dc.border}` }}>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: dc.text }}>Verdict: {decisionStatus}</span>
+              {budgetTier && <span style={{ fontSize: '12px', color: isLight ? '#334155' : '#94a3b8', marginLeft: 'auto', fontWeight: 600 }}>{budgetTier.emoji} {budgetTier.label}</span>}
             </div>
           )}
 
@@ -181,11 +183,16 @@ function AnalysisCard({ result }) {
                 <div className="score-breakdown-track">
                   <span style={{ width: `${percentage}%` }} />
                 </div>
+                {item.data_availability && (
+                  <span style={{ fontSize: '11.5px', color: isLight ? '#475569' : '#94a3b8', fontWeight: 500 }}>
+                    {item.data_availability}
+                  </span>
+                )}
               </div>
             );
           })}
         </div>
-        <p className="score-breakdown-note">Budget fit carries 60 points; demand, competition, risk and location contribute 10 points each. The final score is the exact sum of these five contributions.</p>
+        <p className="score-breakdown-note">{result.score_methodology?.note || "The final score is the exact sum of the weighted dimension contributions above."}</p>
       </div>
     </section>
   );

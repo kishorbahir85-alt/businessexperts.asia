@@ -1,75 +1,49 @@
 import { FaMoneyBillWave, FaWallet, FaChartLine, FaBullseye } from "react-icons/fa";
-import { formatCurrency } from "../utils/geoCurrency";
+import { extractFinancialPercentages } from "../utils/reportAdapter";
 
 function KPISection({ result }) {
   if (!result) return null;
 
-  const currencySymbol = result.currencySymbol || "₹";
-  const locale = result.locale || "en-IN";
-
-  const inv = Number(result.estimated_investment || result.investment || result.budget || 1);
-  const rev = Number(result.estimated_revenue || result.monthly_revenue || 0);
-  const exp = Number(result.estimated_expenses || result.monthly_expenses || 0);
-  const prof = Number(result.estimated_profit || result.monthly_net_profit || (rev - exp));
-
-  // 1. Monthly Revenue -> Real Capital Turnover Rate (%)
-  // Formula: (Monthly Gross Revenue / Initial Capital) * 100
-  const revenueTurnoverPct = inv > 0 && rev > 0 ? Math.round((rev / inv) * 100) : 52;
-
-  // 2. Monthly Expenses -> Standard Operating Expense Ratio (%)
-  // Formula: (Operating Costs / Total Revenue) * 100
-  const expenseRatioPct = rev > 0 && exp > 0 ? Math.round((exp / rev) * 100) : 60;
-
-  // 3. Monthly Net Profit -> Standard Net Profit Margin (%)
-  // Formula: (Net Profit / Total Revenue) * 100 (Complement to Operating Expense Ratio)
-  const profitMarginPct = rev > 0 && prof > 0
-    ? Math.round((prof / rev) * 100)
-    : (result.profit_percentage || Math.max(10, 100 - expenseRatioPct));
-
-  // 4. Estimated ROI -> Annualized Return on Investment (%)
-  // Formula: ((Annualized Net Profit) / Initial Capital) * 100 (Clamped to realistic real-world bounds: 30%–130%)
-  const calculatedRoi = inv > 0 && prof > 0 ? Math.min(130, Math.max(30, Math.round(((prof * 12) / inv) * 100))) : 85;
-  const parsedRoi = result.roi ? parseInt(result.roi, 10) : calculatedRoi;
-  const boundedRoi = isNaN(parsedRoi) ? calculatedRoi : Math.min(130, Math.max(30, parsedRoi));
-  const roiValue = `${boundedRoi}%`;
-
-  const paybackText = result.break_even
-    ? result.break_even
-    : `${(inv / Math.max(prof, 1)).toFixed(1)} Months`;
+  const pcts = extractFinancialPercentages(result);
+  const paybackText = result.break_even ?? "Not achievable at current assumptions";
+  const fundingGap = Number(result.funding_gap ?? result.capital_gap ?? 0);
+  const prof = result.operating_profit ?? result.monthly_net_profit ?? result.estimated_profit;
 
   const cards = [
     {
-      title: "Required Investment",
-      subtitle: "Estimated startup capital",
-      value: formatCurrency(inv, currencySymbol, locale),
+      title: "Capital Adequacy",
+      subtitle: fundingGap > 0
+        ? "Shortfall against required capital"
+        : "Covers required startup capital",
+      value: pcts.formatted.capitalAdequacy,
       icon: <FaWallet />,
-      tone: "blue"
+      tone: fundingGap > 0 ? "red" : "blue"
     },
     {
-      title: "Monthly Revenue",
-      subtitle: "Capital turnover rate",
-      value: `${revenueTurnoverPct}%`,
+      title: "Capacity Utilization",
+      subtitle: "Modeled vs. max capacity",
+      value: pcts.formatted.capacityUtilization,
       icon: <FaMoneyBillWave />,
       tone: "green"
     },
     {
-      title: "Monthly Expenses",
-      subtitle: "Operating cost ratio",
-      value: `${expenseRatioPct}%`,
+      title: "Expense Ratio",
+      subtitle: `Fixed: ${pcts.formatted.fixedShare} • Var: ${pcts.formatted.variableShare}`,
+      value: pcts.formatted.expenseRatio,
       icon: <FaWallet />,
       tone: "red"
     },
     {
-      title: "Monthly Net Profit",
-      subtitle: "Net profit margin",
-      value: `${profitMarginPct}%`,
+      title: "Operating Profit Margin",
+      subtitle: "Operating profit / revenue",
+      value: pcts.formatted.operatingMargin,
       icon: <FaChartLine />,
-      tone: "purple"
+      tone: prof != null && prof < 0 ? "red" : "purple"
     },
     {
-      title: "Estimated ROI",
+      title: "Annualized ROI",
       subtitle: `Payback: ${paybackText}`,
-      value: roiValue,
+      value: pcts.formatted.roi,
       icon: <FaBullseye />,
       tone: "cyan"
     },
@@ -90,10 +64,9 @@ function KPISection({ result }) {
         {cards.map((card) => (
           <article className={`metric-card ${card.tone}`} key={card.title}>
             <div className="metric-top">
+              <span className="metric-title">{card.title}</span>
               <span className="metric-icon">{card.icon}</span>
-              <span className="metric-ai">AI</span>
             </div>
-            <span className="metric-title">{card.title}</span>
             <strong>{card.value}</strong>
             <span className="metric-subtitle">{card.subtitle}</span>
           </article>

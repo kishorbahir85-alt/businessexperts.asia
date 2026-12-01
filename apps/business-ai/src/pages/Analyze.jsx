@@ -20,7 +20,6 @@ import BusinessGrowthPlaybook from '../components/BusinessGrowthPlaybook';
 import { generatePercentageAnalysis } from '../services/percentageAnalysisEngine.js';
 import { exportBankProjectReport } from '../utils/ReportPdfExporter';
 import { validateBusinessInput } from '../utils/validator';
-import { analyzeRealWorldOpportunity } from '../services/opportunityIntelligence';
 import { FileText, Building2, Download, RefreshCw, Presentation } from 'lucide-react';
 
 const AI_SERVICE_URL = '/ai-api';
@@ -95,16 +94,8 @@ export default function Analyze() {
           return;
         }
 
-        // Only fall back to local dynamic analysis if input is genuine and valid
-        const recheck = validateBusinessInput(busName, locName, { requireLocation: true });
-        if (recheck.valid) {
-          const calculated = generateDynamicAnalysis(busName, locName, bgtNum);
-          setResult(calculated);
-          saveToHistory(calculated);
-        } else {
-          setError(recheck.error);
-          setResult(null);
-        }
+        setError('Unable to reach the BusinessAI analysis server. Please ensure the backend service is running and try again.');
+        setResult(null);
       }
     } finally {
       setLoading(false);
@@ -138,62 +129,23 @@ export default function Analyze() {
   };
 
   const normalizeResponse = (data, busName, locName, bgtNum) => {
-    const realAnalysis = analyzeRealWorldOpportunity(busName, locName, bgtNum);
-    const pctAnalysis = generatePercentageAnalysis({ business: busName, location: locName, budget: bgtNum, result: data || realAnalysis });
-    if (!data) return { ...realAnalysis, percentageAnalysis: pctAnalysis };
-
+    const pctAnalysis = generatePercentageAnalysis({ business: busName, location: locName, budget: bgtNum, result: data });
     return {
-      ...realAnalysis,
       ...data,
-      business: data.business || realAnalysis.business,
-      location: data.location || realAnalysis.location,
-      budget: Number(bgtNum ?? data.budget ?? realAnalysis.budget),
-      estimated_investment: Number(data.estimated_investment || realAnalysis.estimated_investment),
-      capital_gap: Number(data.capital_gap ?? realAnalysis.capital_gap ?? Math.max(0, (data.estimated_investment || realAnalysis.estimated_investment) - (bgtNum ?? data.budget ?? realAnalysis.budget))),
-      category: data.category || realAnalysis.category,
-      score: Number(data.score || realAnalysis.score),
-      rating: data.rating || realAnalysis.rating,
+      business: data.business || busName,
+      location: data.location || locName,
+      budget: Number(data.budget ?? bgtNum),
       percentageAnalysis: data.percentageAnalysis || pctAnalysis,
-      score_breakdown: data.score_breakdown || realAnalysis.score_breakdown,
-      budget_analysis: data.budget_analysis || realAnalysis.budget_analysis,
-      demand_analysis: data.demand_analysis || realAnalysis.demand_analysis,
-      competition_analysis: data.competition_analysis || realAnalysis.competition_analysis,
-      risk_analysis: data.risk_analysis || realAnalysis.risk_analysis,
-      location_analysis: data.location_analysis || realAnalysis.location_analysis,
-      estimated_revenue: Number(data.estimated_revenue || realAnalysis.estimated_revenue),
-      estimated_expenses: Number(data.estimated_expenses || realAnalysis.estimated_expenses),
-      estimated_profit: Number(data.estimated_profit || realAnalysis.estimated_profit),
-      roi: data.roi || realAnalysis.roi,
-      break_even: data.break_even || realAnalysis.break_even,
-      growth_potential: data.growth_potential || realAnalysis.growth_potential,
-      recommendation: data.recommendation || realAnalysis.recommendation,
-      decision_status: data.decision_status || realAnalysis.decision_status,
-      action_items: data.action_items || realAnalysis.action_items,
-      budget_tier: data.budget_tier || realAnalysis.budget_tier,
-      currencySymbol: data.currencySymbol || realAnalysis.currencySymbol || "₹",
-      country: data.country || realAnalysis.country || "India",
-      isInternational: data.isInternational ?? realAnalysis.isInternational ?? false,
-      locale: data.locale || realAnalysis.locale || "en-IN",
-      governmentSchemeName: data.governmentSchemeName || realAnalysis.governmentSchemeName,
-      defaultSchemes: data.defaultSchemes || realAnalysis.defaultSchemes,
-      smart_alternatives: (Array.isArray(data.smart_alternatives) && data.smart_alternatives.length > 0)
-        ? data.smart_alternatives
-        : realAnalysis.smart_alternatives,
-      better_businesses: (Array.isArray(data.smart_alternatives) && data.smart_alternatives.length > 0)
-        ? data.smart_alternatives.map(a => a.name)
-        : realAnalysis.better_businesses
+      currencySymbol: data.currencySymbol || "₹",
+      country: data.country || "India",
+      isInternational: data.isInternational ?? false,
+      locale: data.locale || "en-IN",
     };
   };
 
-  const generateDynamicAnalysis = (busName, locName, bgt) => {
-    const dyn = analyzeRealWorldOpportunity(busName, locName, bgt);
-    dyn.percentageAnalysis = generatePercentageAnalysis({ business: busName, location: locName, budget: bgt, result: dyn });
-    return dyn;
-  };
-
   return (
-    <main className="analyze-page w-full max-w-full px-2 sm:px-6 lg:px-8">
-      <div className="analyze-shell w-full max-w-full">
+    <main className="analyze-page w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div className="analyze-shell w-full max-w-full space-y-8">
         <BusinessForm
           business={business}
           setBusiness={setBusiness}
@@ -210,72 +162,111 @@ export default function Analyze() {
         {error && !loading && <ErrorCard message={error} />}
 
         {result && (
-          <div className="report-stack space-y-6 text-left">
-            <div className="report-intro flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-              <div>
-                <p className="section-eyebrow">ANALYSIS COMPLETE</p>
-                <h1 className="text-3xl font-black text-[#061c16] dark:text-white">Your business report</h1>
-                <p className="text-sm text-[#334155] dark:text-slate-400">Here is the AI assessment for <strong className="text-[#061c16] dark:text-white">{result.business}</strong> in <strong className="text-[#061c16] dark:text-white">{result.location}</strong>.</p>
+          <div className="report-stack space-y-8 text-left">
+            {/* Unified Report Header & Decision Command Bar */}
+            <div className="p-6 sm:p-7 rounded-2xl bg-white dark:bg-slate-900/90 border border-[#bbf7d0] dark:border-slate-800 space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold tracking-wider text-[#047857] dark:text-emerald-400 uppercase">Feasibility Report</span>
+                    {result.feasibility_status && (
+                      <span className="px-3 py-0.5 rounded-full bg-[#dcfce7] dark:bg-emerald-500/20 border border-[#86efac] dark:border-emerald-500/30 text-[#065f46] dark:text-emerald-300 text-xs font-bold">
+                        {result.feasibility_status}
+                      </span>
+                    )}
+                    <span className="px-3 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[#061c16] dark:text-white text-xs font-bold">
+                      Score: {result.score ?? 0}/100 ({result.rating ?? "N/A"})
+                    </span>
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-[#061c16] dark:text-white tracking-tight">
+                    {result.business} <span className="font-normal text-slate-400">in</span> {result.location_resolution?.resolved_name || result.location}
+                  </h1>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsPitchDeckOpen(true)}
+                    className="px-4 py-2.5 rounded-xl bg-[#047857] hover:bg-[#065f46] active:scale-[0.98] text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer border-0"
+                  >
+                    <Presentation size={15} className="text-white shrink-0" strokeWidth={2.2} /> 
+                    <span className="text-white font-bold whitespace-nowrap">Pitch Deck</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => exportBankProjectReport(result)}
+                    className="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#f0fdf4] dark:hover:bg-slate-700/80 active:scale-[0.98] text-[#061c16] dark:text-slate-100 border border-[#bbf7d0] dark:border-slate-700 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer"
+                  >
+                    <Download size={15} className="text-[#047857] dark:text-emerald-400 shrink-0" strokeWidth={2.2} /> 
+                    <span className="font-bold whitespace-nowrap">Bank PDF</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsCompareModalOpen(true)}
+                    className="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#f0fdf4] dark:hover:bg-slate-700/80 active:scale-[0.98] text-[#061c16] dark:text-slate-100 border border-[#bbf7d0] dark:border-slate-700 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer"
+                  >
+                    <Building2 size={15} className="text-teal-600 dark:text-teal-400 shrink-0" strokeWidth={2.2} /> 
+                    <span className="font-bold whitespace-nowrap">Compare Cities</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleAnalyze}
+                    disabled={loading}
+                    className="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#f0fdf4] dark:hover:bg-slate-700/80 active:scale-[0.98] text-[#061c16] dark:text-slate-100 border border-[#bbf7d0] dark:border-slate-700 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <RefreshCw size={15} className={`shrink-0 ${loading ? 'animate-spin text-[#047857]' : 'text-slate-600 dark:text-slate-400'}`} strokeWidth={2.2} /> 
+                    <span className="font-bold whitespace-nowrap">{loading ? 'Analyzing...' : 'Re-run'}</span>
+                  </button>
+                </div>
               </div>
-              <span className="report-status"><span /> Analysis ready</span>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-400">
+                <span>Use the 7-dimension score breakdown, percentage unit economics, and local competitor evidence together.</span>
+                <span className="report-status"><span /> Analysis ready</span>
+              </div>
             </div>
 
-            {/* Enhanced Decision Brief & Action Command Bar */}
-            <div className="analysis-command-bar flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-5 rounded-3xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xl">
-              <div>
-                <span className="command-bar-kicker text-[10px] font-black tracking-widest text-emerald-600 dark:text-emerald-400 uppercase">DECISION BRIEF</span>
-                <strong className="text-lg font-black text-slate-900 dark:text-white block">{result.rating ?? "Unknown"} opportunity · {result.score ?? 0}/100</strong>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Use score breakdown, financials, and MSME subsidy calculation together.</span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsPitchDeckOpen(true)}
-                  className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-md shadow-emerald-600/20 border-0"
-                >
-                  <Presentation size={15} className="text-white shrink-0" strokeWidth={2.2} /> 
-                  <span className="text-white font-bold whitespace-nowrap">Pitch Deck (10 Slides)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => exportBankProjectReport(result)}
-                  className="px-4 py-2 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 active:scale-[0.98] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-sm hover:border-emerald-500/50"
-                >
-                  <Download size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={2.2} /> 
-                  <span className="text-slate-800 dark:text-slate-100 font-bold whitespace-nowrap">Bank Project Report (PDF)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsCompareModalOpen(true)}
-                  className="px-4 py-2 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 active:scale-[0.98] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-sm hover:border-teal-500/50"
-                >
-                  <Building2 size={15} className="text-teal-600 dark:text-teal-400 shrink-0" strokeWidth={2.2} /> 
-                  <span className="text-slate-800 dark:text-slate-100 font-bold whitespace-nowrap">Compare Cities</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleAnalyze}
-                  disabled={loading}
-                  className="px-4 py-2 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 active:scale-[0.98] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-sm hover:border-slate-400 disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  <RefreshCw size={14} className={`shrink-0 ${loading ? 'animate-spin text-emerald-600' : 'text-slate-600 dark:text-slate-400'}`} strokeWidth={2.2} /> 
-                  <span className="text-slate-800 dark:text-slate-100 font-bold whitespace-nowrap">{loading ? 'Analyzing...' : 'Re-run'}</span>
-                </button>
-              </div>
-            </div>
+            {/* Clarification & Assumptions Transparency (shown when ambiguous or assumptions exist) */}
+            {(result.is_ambiguous || (result.clarification_questions && result.clarification_questions.length > 0) || (result.assumptions_disclosure && result.assumptions_disclosure.length > 0)) && (
+              <section className="p-5 rounded-3xl bg-[#f0fdf4] dark:bg-[#0b1329] border border-[#bbf7d0] dark:border-slate-800 space-y-3 text-left">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-[#065f46] dark:text-emerald-400">
+                    {result.is_ambiguous ? 'CLARIFICATION & ASSUMPTIONS' : 'MODEL ASSUMPTIONS & TRANSPARENCY'}
+                  </span>
+                  {result.data_quality && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-[#bbf7d0] dark:border-slate-700 text-[10px] font-black text-[#047857] dark:text-emerald-300">
+                      Data Quality: {result.data_quality}
+                    </span>
+                  )}
+                </div>
+                {Array.isArray(result.clarification_questions) && result.clarification_questions.length > 0 && (
+                  <div className="bg-white dark:bg-slate-900/80 border border-amber-200 dark:border-amber-800/50 rounded-2xl p-3.5 space-y-1.5">
+                    <div className="text-xs font-black text-amber-800 dark:text-amber-300">To refine this analysis, please clarify:</div>
+                    <ul className="list-disc pl-5 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+                      {result.clarification_questions.map((q, i) => <li key={i}>{q}</li>)}
+                    </ul>
+                  </div>
+                )}
+                {Array.isArray(result.assumptions_disclosure) && result.assumptions_disclosure.length > 0 && (
+                  <ul className="list-disc pl-5 text-xs text-slate-600 dark:text-slate-400 space-y-1">
+                    {result.assumptions_disclosure.map((a, i) => <li key={i}>{a}</li>)}
+                  </ul>
+                )}
+              </section>
+            )}
 
             <AnalysisCard result={result} />
             
-            {/* Hyper-Local Pincode Demographic & Footfall Explorer */}
-            <PincodeExplorer defaultPincode="411038" />
+            {/* Hyper-Local Pincode Demographic & Competitor Radar */}
+            <PincodeExplorer result={result} />
 
             {/* Capex vs Opex Capital Allocation Pie Chart */}
             <CapexBreakdownChart
-              investment={result.budget}
+              result={result}
+              investment={result.required_investment ?? result.budget}
               category={result.category}
               business={result.business}
               currencySymbol={result.currencySymbol || "₹"}
@@ -296,7 +287,14 @@ export default function Analyze() {
               business={result.business}
               location={result.location}
               category={result.category}
-              profitMargin={result.profit_percentage || 35}
+              financialContext={{
+                operating_profit: result.operating_profit,
+                funding_gap: result.funding_gap
+              }}
+              marketContext={{
+                competition_intensity: result.competition_indicators?.intensity
+              }}
+              profitMargin={result.profit_percentage ?? 0}
               investment={result.estimated_investment || result.budget}
             />
 

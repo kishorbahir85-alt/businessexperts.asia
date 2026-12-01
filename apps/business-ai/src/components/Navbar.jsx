@@ -34,13 +34,13 @@ function AnimatedNavLink({ to, href, label, icon: Icon, isActive, onClick, class
   );
 
   const baseClasses = isPrimary
-    ? "px-4.5 py-2 rounded-xl bg-[#047857] hover:bg-emerald-700 text-white font-black transition shadow-sm shadow-[#047857]/20 border-0 flex items-center gap-1.5 cursor-pointer text-xs"
+    ? "px-4.5 py-2.5 rounded-xl bg-[#047857] hover:bg-emerald-700 text-white font-bold transition shadow-xs border-0 flex items-center gap-2 cursor-pointer text-[13px]"
     : isGhost
-    ? "px-3.5 py-2 text-[#061c16] dark:text-white font-bold hover:text-[#047857] dark:hover:text-emerald-400 transition border-0 flex items-center gap-1.5 cursor-pointer text-xs bg-transparent"
-    : `group relative px-2.5 sm:px-3 py-2 text-xs transition-colors duration-150 flex items-center gap-1.5 border-0 outline-none cursor-pointer bg-transparent ${
+    ? "px-3.5 py-2 text-[#061c16] dark:text-white font-semibold hover:text-[#047857] dark:hover:text-emerald-400 transition border-0 flex items-center gap-1.5 cursor-pointer text-[13px] bg-transparent"
+    : `group relative px-3 py-2 text-[13px] transition-colors duration-150 flex items-center gap-1.5 border-0 outline-none cursor-pointer bg-transparent ${
         isActive
-          ? 'text-[#047857] dark:text-emerald-400 font-extrabold'
-          : 'text-slate-700 dark:text-slate-300 hover:text-[#047857] dark:hover:text-emerald-400 font-semibold'
+          ? 'text-[#047857] dark:text-emerald-400 font-bold'
+          : 'text-slate-700 dark:text-slate-300 hover:text-[#047857] dark:hover:text-emerald-400 font-medium'
       } ${className}`;
 
   if (href) {
